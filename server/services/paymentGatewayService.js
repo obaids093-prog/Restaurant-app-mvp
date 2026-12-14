@@ -177,7 +177,9 @@ async function initiateJazzCashSandbox({
 
   const useRemote =
     process.env.JAZZCASH_SANDBOX_REMOTE === 'true' &&
-    Boolean(process.env.JAZZCASH_MERCHANT_ID && process.env.JAZZCASH_PASSWORD && process.env.JAZZCASH_INTEGRITY_SALT);
+    Boolean(process.env.JAZZCASH_MERCHANT_ID && process.env.JAZZCASH_PASSWORD && process.env.JAZZCASH_INTEGRITY_SALT) &&
+    !String(process.env.JAZZCASH_MERCHANT_ID).includes('SANDBOX') &&
+    !String(process.env.JAZZCASH_PASSWORD).includes('placeholder');
 
   if (useRemote) {
     const endpoint = process.env.JAZZCASH_SANDBOX_URL || DEFAULT_JAZZCASH_SANDBOX_URL;
@@ -191,30 +193,41 @@ async function initiateJazzCashSandbox({
         body: JSON.stringify(payload),
         ...(controller ? { signal: controller.signal } : {}),
       });
-      const data = await resp.json();
-      const code = String(data?.pp_ResponseCode || '999');
-      const status = code === '000' ? 'Success' : code === '124' || code === '157' ? 'Pending' : 'Failed';
-      return {
-        gateway: 'jazzcash_sandbox',
-        remote: true,
-        sandboxMode: true,
-        gatewayTxnId: data?.pp_TxnRefNo || ppTxnRefNo,
-        status,
-        requiresMpin: status === 'Pending',
-        responseCode: code,
-        responseMessage: data?.pp_ResponseMessage || 'JazzCash sandbox response received',
-        secureHash: payload.pp_SecureHash,
-        gatewayPayloadPreview: {
-          pp_Version: payload.pp_Version,
-          pp_TxnType: payload.pp_TxnType,
-          pp_MerchantID: payload.pp_MerchantID,
-          pp_TxnRefNo: payload.pp_TxnRefNo,
-          pp_Amount: payload.pp_Amount,
-          pp_TxnCurrency: payload.pp_TxnCurrency,
-          pp_TxnDateTime: payload.pp_TxnDateTime,
-          pp_SecureHash: payload.pp_SecureHash,
-        },
-      };
+      const contentType = resp.headers?.get?.('content-type') || '';
+      if (resp.ok && contentType.includes('application/json')) {
+        const data = await resp.json();
+        const code = String(data?.pp_ResponseCode || '999');
+        const msg = String(data?.pp_ResponseMessage || '');
+        const isMerchantAuthError =
+          /auth|merchant|credential|salt|hash|permission/i.test(msg) && code !== '000';
+        if (!isMerchantAuthError) {
+          const status = code === '000' ? 'Success' : code === '124' || code === '157' ? 'Pending' : 'Failed';
+          return {
+            gateway: 'jazzcash_sandbox',
+            remote: true,
+            sandboxMode: true,
+            gatewayTxnId: data?.pp_TxnRefNo || ppTxnRefNo,
+            status,
+            requiresMpin: status === 'Pending',
+            responseCode: code,
+            responseMessage: msg || 'JazzCash sandbox response received',
+            secureHash: payload.pp_SecureHash,
+            gatewayPayloadPreview: {
+              pp_Version: payload.pp_Version,
+              pp_TxnType: payload.pp_TxnType,
+              pp_MerchantID: payload.pp_MerchantID,
+              pp_TxnRefNo: payload.pp_TxnRefNo,
+              pp_Amount: payload.pp_Amount,
+              pp_TxnCurrency: payload.pp_TxnCurrency,
+              pp_TxnDateTime: payload.pp_TxnDateTime,
+              pp_SecureHash: payload.pp_SecureHash,
+            },
+          };
+        }
+      }
+      console.warn('[JazzCash Sandbox] Remote staging auth/response rejected, using local sandbox engine.');
+    } catch (remoteErr) {
+      console.warn('[JazzCash Sandbox] Remote call failed, falling back to local sandbox:', remoteErr.message);
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -294,7 +307,8 @@ async function initiateEasyPaisaSandbox({
 
   const useRemote =
     process.env.EASYPAISA_SANDBOX_REMOTE === 'true' &&
-    Boolean(process.env.EASYPAISA_STORE_ID && process.env.EASYPAISA_USERNAME && process.env.EASYPAISA_PASSWORD);
+    Boolean(process.env.EASYPAISA_STORE_ID && process.env.EASYPAISA_USERNAME && process.env.EASYPAISA_PASSWORD) &&
+    !String(process.env.EASYPAISA_USERNAME).includes('placeholder');
 
   if (useRemote) {
     const endpoint = process.env.EASYPAISA_SANDBOX_URL || DEFAULT_EASYPAISA_SANDBOX_URL;
@@ -317,27 +331,38 @@ async function initiateEasyPaisaSandbox({
         body: JSON.stringify(payload),
         ...(controller ? { signal: controller.signal } : {}),
       });
-      const data = await resp.json();
-      const code = String(data?.responseCode || '0001');
-      const status = code === '0000' ? 'Success' : code === '0002' ? 'Pending' : 'Failed';
-      return {
-        gateway: 'easypaisa_sandbox',
-        remote: true,
-        sandboxMode: true,
-        gatewayTxnId: data?.transactionId || epTxnId,
-        status,
-        requiresMpin: status === 'Pending',
-        responseCode: code,
-        responseMessage: data?.responseDesc || 'EasyPaisa sandbox response received',
-        secureHash: merchantHashedReq,
-        gatewayPayloadPreview: {
-          orderId: basePayload.orderId,
-          storeId: basePayload.storeId,
-          transactionAmount: basePayload.transactionAmount,
-          transactionType: basePayload.transactionType,
-          merchantHashedReq,
-        },
-      };
+      const contentType = resp.headers?.get?.('content-type') || '';
+      if (resp.ok && contentType.includes('application/json')) {
+        const data = await resp.json();
+        const code = String(data?.responseCode || '0001');
+        const msg = String(data?.responseDesc || '');
+        const isMerchantAuthError =
+          /auth|credential|unauthorized|store/i.test(msg) && code !== '0000';
+        if (!isMerchantAuthError) {
+          const status = code === '0000' ? 'Success' : code === '0002' ? 'Pending' : 'Failed';
+          return {
+            gateway: 'easypaisa_sandbox',
+            remote: true,
+            sandboxMode: true,
+            gatewayTxnId: data?.transactionId || epTxnId,
+            status,
+            requiresMpin: status === 'Pending',
+            responseCode: code,
+            responseMessage: msg || 'EasyPaisa sandbox response received',
+            secureHash: merchantHashedReq,
+            gatewayPayloadPreview: {
+              orderId: basePayload.orderId,
+              storeId: basePayload.storeId,
+              transactionAmount: basePayload.transactionAmount,
+              transactionType: basePayload.transactionType,
+              merchantHashedReq,
+            },
+          };
+        }
+      }
+      console.warn('[EasyPaisa Sandbox] Remote staging auth/response rejected, using local sandbox engine.');
+    } catch (remoteErr) {
+      console.warn('[EasyPaisa Sandbox] Remote call failed, falling back to local sandbox:', remoteErr.message);
     } finally {
       if (timer) clearTimeout(timer);
     }

@@ -69,11 +69,13 @@ const optionalProtect = async (req, res, next) => {
         algorithms: ['HS256'],
       });
       const user = await User.findById(decoded.id).select('-password');
-      if (user && user.isActive !== false) {
-        req.user = user;
+      if (!user || user.isActive === false) {
+        return res.status(401).json({ message: 'Not authorized, user unavailable' });
       }
+      req.user = user;
     } catch {
-      // Optional auth silently continues without req.user
+      // Return 401 on expired/invalid Bearer token so client silent refresh triggers cleanly
+      return res.status(401).json({ message: 'Not authorized, token failed or expired' });
     }
   }
   next();

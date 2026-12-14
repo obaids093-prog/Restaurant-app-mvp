@@ -176,6 +176,32 @@ describe('JazzCash Sandbox API Flow', () => {
     expect(confirmRes.body.responseCode).toBe('110');
   });
 
+  it('returns 401 when an expired/invalid Bearer token is sent so client can silently refresh', async () => {
+    const res = await request(unitApp)
+      .post('/api/payments/initiate')
+      .set('Authorization', 'Bearer invalid.expired.token')
+      .send({ amount: 1500, method: 'jazzcash', mobileNumber: '03001234567', cnicLast6: '123456' });
+    expect(res.status).toBe(401);
+  });
+
+  it('falls back cleanly to local sandbox if remote sandbox has placeholder credentials', async () => {
+    const prevRemote = process.env.JAZZCASH_SANDBOX_REMOTE;
+    const prevMid = process.env.JAZZCASH_MERCHANT_ID;
+    process.env.JAZZCASH_SANDBOX_REMOTE = 'true';
+    process.env.JAZZCASH_MERCHANT_ID = 'MC_SANDBOX_MERCHANT';
+
+    const res = await request(unitApp)
+      .post('/api/payments/initiate')
+      .send({ amount: 1500, method: 'jazzcash', mobileNumber: '03001234567', cnicLast6: '123456' });
+
+    process.env.JAZZCASH_SANDBOX_REMOTE = prevRemote;
+    process.env.JAZZCASH_MERCHANT_ID = prevMid;
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.requiresMpin).toBe(true);
+  });
+
   it('verifies JazzCash IPN callback pp_SecureHash signature', async () => {
     const initRes = await request(unitApp)
       .post('/api/payments/initiate')

@@ -9,11 +9,12 @@
   - Updated `server/controllers/paymentController.js` and `server/routes/paymentRoutes.js`: added `jazzcash` and `easypaisa` payment methods alongside `cash` and `pay_at_table`; added `POST /api/payments/sandbox/confirm`, `POST /api/payments/jazzcash/callback`, `POST /api/payments/easypaisa/callback`, and `GET /api/payments/status/:transactionRef`. Added `optionalProtect` in `server/middleware/auth.js`.
   - Updated `server/models/Order.js`, `server/models/PaymentTransaction.js`, `server/validators/schemas.js` (nullable optional order fields including `promoCode`), `src/context/OrdersContext.js`, and `server/controllers/orderController.js` so digital wallet orders require server-verified `Success` transactions matching user, method, unredeemed `orderId`, and rounded PKR total, setting `paymentStatus: 'Paid'` (and `'Refunded'` if a Paid Pending order is cancelled).
   - Created `src/hooks/usePayment.js` (Layer-compliant hook via `apiClient`) and `src/components/PaymentSheet/WalletSandboxModal.js`; updated `PaymentMethodSelector.js`, `paymentStyles.js`, `src/theme/theme.js`, `OrderSummaryScreen.js`, `OrderPlacedScreen.js`, `DigitalReceiptModal.js`, `OrderItemCard.js`, and `ActiveOrderHero.js`.
-  - Updated `server/.env.example`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, and `server/tests/payments.test.js` (23 automated tests).
+  - Updated `server/.env.example`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, and `server/tests/payments.test.js` (25 automated tests).
+  - Updated `server/middleware/auth.js` (`optionalProtect` returns 401 on expired/invalid Bearer tokens so `apiClient` triggers silent token refresh), `server/services/paymentGatewayService.js` (safe fallback to local sandbox engine if remote staging merchant credentials fail or use placeholders), and `src/screens/OrderSummaryScreen.js` (safe Pakistani phone prefill).
 - **WHY (the problem or goal)**:
   - Integrate JazzCash & EasyPaisa Sandbox API payment flows seamlessly across checkout, order verification, receipts, tracking, and manager dashboard without security regressions or bugs.
 - **HOW TO TEST**:
-  - Run `cd server ; node node_modules/jest/bin/jest.js tests/payments.test.js --runInBand --forceExit` (23/23 pass).
+  - Run `cd server ; node node_modules/jest/bin/jest.js tests/payments.test.js --runInBand --forceExit` (25/25 pass).
   - Run `cd server ; node node_modules/jest.js --runInBand --forceExit` and `npm run lint` + `cd server ; npm run lint`.
 - **RISKS or follow-ups**:
   - Local sandbox runs with zero external config; enabling `JAZZCASH_SANDBOX_REMOTE=true` or `EASYPAISA_SANDBOX_REMOTE=true` requires valid merchant sandbox credentials in `server/.env`.

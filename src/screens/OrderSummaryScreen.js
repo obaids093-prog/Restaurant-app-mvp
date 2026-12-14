@@ -161,7 +161,10 @@ export default function OrderSummaryScreen({ route, navigation }) {
     user?.address || 'Gulberg III, Lahore, Pakistan'
   );
   const [contactPhone, setContactPhone] = useState(user?.phone || '03001234567');
-  const [walletMobile, setWalletMobile] = useState(user?.phone || '03001234567');
+  const [walletMobile, setWalletMobile] = useState(() => {
+    const clean = String(user?.phone || '').replace(/[\s\-()]/g, '');
+    return /^(\+?92|0)?3\d{9}$/.test(clean) ? clean : '03001234567';
+  });
   const [walletCnic, setWalletCnic] = useState('123456');
 
   // Settlement preference (JazzCash Sandbox, EasyPaisa Sandbox, Cash, or Pay at Table)
