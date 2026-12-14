@@ -20,6 +20,10 @@ const notificationService = require('../services/notificationService');
 const receiptService = require('../services/receiptService');
 const inventoryService = require('../services/inventoryService');
 const auditService = require('../services/auditService');
+const {
+  findTransactionByRef,
+  markTransactionOrderLinked,
+} = require('./paymentController');
 const { emitNewOrder, emitOrderStatusUpdate } = require('../services/socketService');
 const { CANCEL_WINDOW_MINUTES } = require('../config/constants');
 
@@ -159,6 +163,57 @@ const placeOrder = async (req, res) => {
     const serviceCharge = discountedSubtotal * 0.05; // 5% Service Charge
     const salesTax = discountedSubtotal * 0.15;      // 15% Sales Tax
     const finalTotalAmount = discountedSubtotal + serviceCharge + salesTax + deliveryFee;
+    const roundedTotalAmount = Math.round(finalTotalAmount * 100) / 100;
+
+    // Validate payment method & server-side payment verification for digital wallets
+    const allowedMethods = ['cash', 'pay_at_table', 'jazzcash', 'easypaisa'];
+    const resolvedPaymentMethod = allowedMethods.includes(req.body.paymentMethod)
+      ? req.body.paymentMethod
+      : 'pay_at_table';
+
+    let resolvedPaymentStatus = 'Pending';
+    let resolvedPaymentRef = '';
+    let resolvedPaidAt = null;
+    let verifiedWalletTxn = null;
+
+    if (resolvedPaymentMethod === 'jazzcash' || resolvedPaymentMethod === 'easypaisa') {
+      const requestedRef = typeof req.body.paymentRef === 'string' ? req.body.paymentRef.trim() : '';
+      if (!requestedRef) {
+        return res.status(400).json({
+          message: `Verified sandbox payment reference is required for ${resolvedPaymentMethod} orders.`,
+        });
+      }
+
+      verifiedWalletTxn = await findTransactionByRef(requestedRef);
+      if (!verifiedWalletTxn) {
+        return res.status(400).json({ message: 'Payment transaction reference not found.' });
+      }
+      if (verifiedWalletTxn.method !== resolvedPaymentMethod) {
+        return res.status(400).json({ message: 'Payment method does not match verified transaction.' });
+      }
+      if (verifiedWalletTxn.status !== 'Success') {
+        return res.status(400).json({
+          message: 'Digital wallet payment has not been confirmed yet.',
+        });
+      }
+      if (verifiedWalletTxn.userId && String(verifiedWalletTxn.userId) !== String(req.user._id)) {
+        return res.status(403).json({ message: 'Payment transaction belongs to a different user.' });
+      }
+      if (verifiedWalletTxn.orderId) {
+        return res.status(409).json({
+          message: 'This payment transaction has already been redeemed for another order.',
+        });
+      }
+      if (Math.abs(Number(verifiedWalletTxn.amount) - roundedTotalAmount) > 1) {
+        return res.status(400).json({
+          message: 'Verified payment amount does not match the order total.',
+        });
+      }
+
+      resolvedPaymentStatus = 'Paid';
+      resolvedPaymentRef = verifiedWalletTxn.transactionRef;
+      resolvedPaidAt = verifiedWalletTxn.paidAt || new Date();
+    }
 
     const newOrder = await Order.create({
       user: req.user._id,
@@ -174,7 +229,7 @@ const placeOrder = async (req, res) => {
       deliveryFee,
       deliveryAddress,
       phone: contactPhone,
-      totalAmount: Math.round(finalTotalAmount * 100) / 100,
+      totalAmount: roundedTotalAmount,
       orderType: finalOrderType,
       tableNumber: typeof tableNumber === 'string' ? tableNumber.trim().slice(0, 80) : '',
       status: 'Pending',
@@ -182,11 +237,15 @@ const placeOrder = async (req, res) => {
       branchId: branchId || 'lhr_gulberg',
       branchName: branchName || 'AURA • Gulberg III, Lahore',
       branchCity: branchCity || 'Lahore',
-      paymentMethod: req.body.paymentMethod === 'cash' ? 'cash' : 'pay_at_table',
-      paymentStatus: 'Pending',
-      paymentRef: '',
-      paidAt: null,
+      paymentMethod: resolvedPaymentMethod,
+      paymentStatus: resolvedPaymentStatus,
+      paymentRef: resolvedPaymentRef,
+      paidAt: resolvedPaidAt,
     });
+
+    if (verifiedWalletTxn) {
+      await markTransactionOrderLinked(verifiedWalletTxn.transactionRef, newOrder._id);
+    }
 
     if (appliedPromoCode) {
       try {
@@ -298,9 +357,13 @@ const updateOrderStatus = async (req, res) => {
       }
 
       // Atomic cancel: filter ensures order is still Pending AND owned by this user
+      const cancelUpdates =
+        order.paymentStatus === 'Paid'
+          ? { status: 'Cancelled', paymentStatus: 'Refunded' }
+          : { status: 'Cancelled' };
       const cancelled = await Order.findOneAndUpdate(
         { _id: id, user: req.user._id, status: 'Pending' },
-        { status: 'Cancelled' },
+        cancelUpdates,
         { new: true }
       );
 
@@ -341,6 +404,9 @@ const updateOrderStatus = async (req, res) => {
         });
       }
       order.status = 'Cancelled';
+      if (order.paymentStatus === 'Paid') {
+        order.paymentStatus = 'Refunded';
+      }
       await order.save();
 
       // Refund any redeemed loyalty points atomically

@@ -69,6 +69,15 @@ export const colors = {
     success: '#16A34A',
     successTint: 'rgba(22, 163, 74, 0.12)',
 
+    // Payment Provider Tokens
+    jazzcash: '#D32F2F',
+    jazzcashTint: 'rgba(211, 47, 47, 0.12)',
+    easypaisa: '#00A859',
+    easypaisaTint: 'rgba(0, 168, 89, 0.12)',
+    payAtTable: '#D4AF37',
+    cashNeutral: '#546E7A',
+    modalOverlay: 'rgba(0, 0, 0, 0.58)',
+
     // Navigation & Tab Bar
     tabBar: '#FFFFFF',
     tabBarBorder: '#E8E8E8',
@@ -131,6 +140,15 @@ export const colors = {
     errorTint: 'rgba(220, 38, 38, 0.20)',
     success: '#16A34A',
     successTint: 'rgba(22, 163, 74, 0.20)',
+
+    // Payment Provider Tokens
+    jazzcash: '#EF5350',
+    jazzcashTint: 'rgba(239, 83, 80, 0.20)',
+    easypaisa: '#22C55E',
+    easypaisaTint: 'rgba(34, 197, 94, 0.20)',
+    payAtTable: '#FBBF24',
+    cashNeutral: '#94A3B8',
+    modalOverlay: 'rgba(0, 0, 0, 0.72)',
 
     // Navigation & Tab Bar
     tabBar: '#181818',

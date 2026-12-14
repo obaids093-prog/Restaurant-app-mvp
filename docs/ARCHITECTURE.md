@@ -156,6 +156,12 @@ The backend is built with Express.js using a modular controller-route-model arch
 | | `PATCH` | `/api/notifications/:id/read` | Authenticated | Marks single user notification as read. |
 | | `POST` | `/api/notifications/push-token` | Authenticated | Registers an active Expo device push token (`$addToSet`). |
 | | `DELETE` | `/api/notifications/push-token` | Authenticated | Unregisters device push token on user logout (`$pull`). |
+| **Payments** | `GET` | `/api/payments/methods` | Public | Lists supported PKR methods (`jazzcash`, `easypaisa`, `pay_at_table`, `cash`) and sandbox flags. |
+| | `POST` | `/api/payments/initiate` | Public / Optional Auth | Initiates cash/table preference or signed JazzCash MWallet v2.0 / EasyPaisa REST v4 Sandbox session. |
+| | `POST` | `/api/payments/sandbox/confirm` | Public / Owner Auth | Completes or declines pending JazzCash/EasyPaisa Sandbox MPIN prompt (`000` / `0000`). |
+| | `POST` | `/api/payments/jazzcash/callback` | Gateway Webhook | Verifies HMAC-SHA256 `pp_SecureHash` and updates transaction & linked order status. |
+| | `POST` | `/api/payments/easypaisa/callback` | Gateway Webhook | Verifies EasyPaisa `storeId` & `merchantHashedReq` and updates transaction & linked order status. |
+| | `GET` | `/api/payments/status/:transactionRef` | Public / Owner Auth | Retrieves live status and gateway response code for a transaction reference. |
 | **Analytics** | `GET` | `/api/analytics/summary` | Manager | Aggregated business KPIs, sales volume, AOV, PKT hourly rush buckets, top dishes, branch breakdown, and repeat customer rate. |
 
 ---

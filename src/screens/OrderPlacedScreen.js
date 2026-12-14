@@ -80,13 +80,23 @@ export default function OrderPlacedScreen({ route, navigation }) {
   const activeReceiptNumber = receiptNumber || order?.receiptNumber || order?.digitalReceiptNumber || '';
 
   const getPaymentSummaryText = () => {
+    const methodLabels = {
+      jazzcash: 'JazzCash Sandbox',
+      easypaisa: 'EasyPaisa Sandbox',
+      cash: 'Cash',
+      pay_at_table: 'Pay at Table',
+    };
+    const label = methodLabels[order?.paymentMethod] || order?.paymentMethod?.toUpperCase() || 'ONLINE';
     if (order?.paymentStatus === 'Paid') {
-      const method = order?.paymentMethod?.toUpperCase() || 'ONLINE';
-      const receiptSuffix = activeReceiptNumber ? ` • ${activeReceiptNumber}` : '';
-      return `✓ Paid (${method}${receiptSuffix})`;
+      const refSuffix = order?.paymentRef
+        ? ` • ${order.paymentRef.slice(0, 14)}`
+        : activeReceiptNumber
+        ? ` • ${activeReceiptNumber}`
+        : '';
+      return `✓ Paid (${label}${refSuffix})`;
     }
     if (order?.paymentMethod === 'cash') {
-      return 'Cash on Delivery';
+      return 'Cash on Counter / Delivery';
     }
     return 'Pay at Table (Cash/Card)';
   };

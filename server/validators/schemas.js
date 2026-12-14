@@ -148,18 +148,19 @@ const orderItemSchema = z
 const orderCreateSchema = z
   .object({
     items: z.array(orderItemSchema).min(1, 'Order must contain at least 1 item').max(50, 'Cannot order more than 50 items'),
-    orderType: z.string().trim().max(50).optional(),
-    tableNumber: z.string().trim().max(80).optional(),
-    deliveryAddress: z.string().trim().max(300).optional(),
-    deliveryFee: z.coerce.number().min(0).max(50000).optional(),
-    phone: z.string().trim().max(30).optional(),
-    notes: z.string().trim().max(500).optional(),
-    branchId: z.string().trim().max(80).optional(),
-    branchName: z.string().trim().max(150).optional(),
-    branchCity: z.string().trim().max(80).optional(),
-    promoCode: z.string().trim().max(50).optional(),
-    pointsToRedeem: z.coerce.number().int().min(0).max(100000).optional(),
-    paymentMethod: z.enum(['cash', 'pay_at_table']).optional(),
+    orderType: z.string().trim().max(50).nullable().optional(),
+    tableNumber: z.string().trim().max(80).nullable().optional(),
+    deliveryAddress: z.string().trim().max(300).nullable().optional(),
+    deliveryFee: z.coerce.number().min(0).max(50000).nullable().optional(),
+    phone: z.string().trim().max(30).nullable().optional(),
+    notes: z.string().trim().max(500).nullable().optional(),
+    branchId: z.string().trim().max(80).nullable().optional(),
+    branchName: z.string().trim().max(150).nullable().optional(),
+    branchCity: z.string().trim().max(80).nullable().optional(),
+    promoCode: z.string().trim().max(50).nullable().optional(),
+    pointsToRedeem: z.coerce.number().int().min(0).max(100000).nullable().optional(),
+    paymentMethod: z.enum(['cash', 'pay_at_table', 'jazzcash', 'easypaisa']).optional(),
+    paymentRef: z.string().trim().max(120).nullable().optional(),
   })
   .strip();
 

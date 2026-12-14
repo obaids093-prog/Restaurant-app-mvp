@@ -121,7 +121,7 @@ export const OrdersProvider = ({ children }) => {
         deliveryAddress: orderData.deliveryAddress || '',
         phone: orderData.phone || '',
         notes: orderData.notes || '',
-        promoCode: orderData.promoCode || null,
+        promoCode: orderData.promoCode || undefined,
         discountPercent: orderData.discountPercent || 0,
         branchId: orderData.branchId || 'lhr_gulberg',
         branchName: orderData.branchName || 'AURA • Gulberg III, Lahore',

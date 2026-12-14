@@ -23,8 +23,8 @@ import { useBranch } from '../context/BranchContext';
 import { BranchChip } from '../components/ui';
 import { brand } from '../config/brand';
 import { getOptimizedImageUrl } from '../utils/imageUrl';
-import apiClient from '../api/client';
-import { PaymentMethodSelector } from '../components/PaymentSheet';
+import { usePayment } from '../hooks/usePayment';
+import { PaymentMethodSelector, WalletSandboxModal } from '../components/PaymentSheet';
 
 // Named rate constants for transparent breakdown
 const SERVICE_CHARGE_RATE = 0.05;
@@ -128,6 +128,19 @@ export default function OrderSummaryScreen({ route, navigation }) {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [walletError, setWalletError] = useState('');
+  const [isSandboxModalVisible, setIsSandboxModalVisible] = useState(false);
+  const [verifiedPayment, setVerifiedPayment] = useState(null);
+
+  const {
+    isProcessing: isPaymentProcessing,
+    pendingTransaction,
+    paymentError: sandboxApiError,
+    setPaymentError: setSandboxApiError,
+    initiatePayment,
+    confirmSandboxPayment,
+    resetPaymentState,
+  } = usePayment();
 
   const {
     orderType: initialOrderType = 'Dine-in',
@@ -148,12 +161,41 @@ export default function OrderSummaryScreen({ route, navigation }) {
     user?.address || 'Gulberg III, Lahore, Pakistan'
   );
   const [contactPhone, setContactPhone] = useState(user?.phone || '03001234567');
+  const [walletMobile, setWalletMobile] = useState(user?.phone || '03001234567');
+  const [walletCnic, setWalletCnic] = useState('123456');
 
-  // Settlement preference (real cash or pay at table only)
+  // Settlement preference (JazzCash Sandbox, EasyPaisa Sandbox, Cash, or Pay at Table)
   const [paymentMethod, setPaymentMethod] = useState(
     String(initialOrderType).toLowerCase().includes('takeaway') || String(initialOrderType).toLowerCase().includes('delivery')
       ? 'cash'
       : 'pay_at_table'
+  );
+
+  const handleDiningTypeChange = useCallback(
+    (nextType) => {
+      setActiveDiningType(nextType);
+      setErrorMessage('');
+      setWalletError('');
+      if (nextType === 'Dine-in' && paymentMethod === 'cash') {
+        setPaymentMethod('pay_at_table');
+      } else if (nextType !== 'Dine-in' && paymentMethod === 'pay_at_table') {
+        setPaymentMethod('cash');
+      }
+    },
+    [paymentMethod]
+  );
+
+  const handleSelectPaymentMethod = useCallback(
+    (nextMethod) => {
+      setPaymentMethod(nextMethod);
+      setErrorMessage('');
+      setWalletError('');
+      setSandboxApiError('');
+      if (verifiedPayment && verifiedPayment.method !== nextMethod) {
+        setVerifiedPayment(null);
+      }
+    },
+    [setSandboxApiError, verifiedPayment]
   );
 
   const isDineIn = activeDiningType === 'Dine-in';
@@ -188,8 +230,70 @@ export default function OrderSummaryScreen({ route, navigation }) {
     };
   }, [cartState?.items, cartState?.discountPercent, getItemPrice, isDelivery]);
 
+  const dispatchVerifiedOrder = async (verifiedRef = '') => {
+    const isDigitalWallet = paymentMethod === 'jazzcash' || paymentMethod === 'easypaisa';
+    const orderPayload = buildOrderPayload(
+      user,
+      cartState,
+      calculations,
+      activeDiningType,
+      tableNumber,
+      pickupTime,
+      getItemPrice,
+      activeBranch,
+      deliveryAddress,
+      contactPhone,
+      paymentMethod,
+      isDigitalWallet && verifiedRef ? 'Paid' : 'Pending',
+      verifiedRef
+    );
+
+    const newOrder = await createOrder(orderPayload);
+    const snapshotItems = [...cartState.items];
+    setVerifiedPayment(null);
+    resetPaymentState();
+    clearCart();
+
+    navigation.replace('OrderPlaced', {
+      order: newOrder,
+      orderType: activeDiningType,
+      tableNumber,
+      branch: activeBranch,
+      grandTotal: calculations.grandTotal,
+      items: snapshotItems,
+    });
+  };
+
+  const validateWalletInputs = () => {
+    const cleanPhone = String(walletMobile || '').replace(/[\s\-()]/g, '');
+    const normalizedPhone = cleanPhone.startsWith('+92')
+      ? '0' + cleanPhone.slice(3)
+      : cleanPhone.startsWith('92') && cleanPhone.length === 12
+      ? '0' + cleanPhone.slice(2)
+      : cleanPhone.startsWith('3') && cleanPhone.length === 10
+      ? '0' + cleanPhone
+      : cleanPhone;
+
+    if (!/^03\d{9}$/.test(normalizedPhone)) {
+      const msg = 'Enter a valid 11-digit Pakistani mobile number (03XX-XXXXXXX).';
+      setWalletError(msg);
+      setErrorMessage(msg);
+      return false;
+    }
+
+    if (paymentMethod === 'jazzcash' && !/^\d{6}$/.test(String(walletCnic || '').trim())) {
+      const msg = 'JazzCash Sandbox requires the last 6 digits of your CNIC (e.g. 123456).';
+      setWalletError(msg);
+      setErrorMessage(msg);
+      return false;
+    }
+
+    setWalletError('');
+    return true;
+  };
+
   const handlePlaceOrder = async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || isPaymentProcessing) return;
 
     if (!user) {
       const msg = 'Please log in before placing your order.';
@@ -206,39 +310,53 @@ export default function OrderSummaryScreen({ route, navigation }) {
       return;
     }
 
+    const isDigitalWallet = paymentMethod === 'jazzcash' || paymentMethod === 'easypaisa';
+    if (isDigitalWallet && !validateWalletInputs()) {
+      return;
+    }
+
     setIsSubmitting(true);
     setErrorMessage('');
 
     try {
-      const orderPayload = buildOrderPayload(
-        user,
-        cartState,
-        calculations,
-        activeDiningType,
-        tableNumber,
-        pickupTime,
-        getItemPrice,
-        activeBranch,
-        deliveryAddress,
-        contactPhone,
-        paymentMethod,
-        'Pending',
-        ''
-      );
+      if (isDigitalWallet) {
+        // Reuse already-confirmed sandbox payment if order dispatch was retried at same amount
+        if (
+          verifiedPayment?.ref &&
+          verifiedPayment.method === paymentMethod &&
+          Math.abs(verifiedPayment.amount - calculations.grandTotal) <= 1
+        ) {
+          await dispatchVerifiedOrder(verifiedPayment.ref);
+          return;
+        }
 
-      const newOrder = await createOrder(orderPayload);
-      const snapshotItems = [...cartState.items];
-      clearCart();
+        const initRes = await initiatePayment({
+          method: paymentMethod,
+          amount: Math.round(calculations.grandTotal * 100) / 100,
+          mobileNumber: walletMobile,
+          cnicLast6: paymentMethod === 'jazzcash' ? walletCnic : undefined,
+          email: user?.email,
+        });
 
-      // Navigate to Order Placed celebration screen
-      navigation.replace('OrderPlaced', {
-        order: newOrder,
-        orderType: activeDiningType,
-        tableNumber,
-        branch: activeBranch,
-        grandTotal: calculations.grandTotal,
-        items: snapshotItems,
-      });
+        if (initRes?.status === 'Success' && initRes?.transactionRef) {
+          setVerifiedPayment({
+            ref: initRes.transactionRef,
+            method: paymentMethod,
+            amount: calculations.grandTotal,
+          });
+          await dispatchVerifiedOrder(initRes.transactionRef);
+          return;
+        }
+
+        if (initRes?.requiresMpin) {
+          setIsSandboxModalVisible(true);
+          return;
+        }
+
+        throw new Error(initRes?.message || 'Unable to authorize digital wallet payment.');
+      }
+
+      await dispatchVerifiedOrder('');
     } catch (err) {
       console.error('Order dispatch error:', err);
       const errMsg = err.message || 'Unable to place order at this time.';
@@ -247,6 +365,52 @@ export default function OrderSummaryScreen({ route, navigation }) {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleSandboxApprove = async (mpin) => {
+    if (!pendingTransaction?.transactionRef) return;
+    try {
+      const confirmRes = await confirmSandboxPayment({
+        transactionRef: pendingTransaction.transactionRef,
+        action: 'approve',
+        mpin,
+      });
+
+      if (confirmRes?.status === 'Success' && confirmRes?.transactionRef) {
+        setVerifiedPayment({
+          ref: confirmRes.transactionRef,
+          method: confirmRes.method || paymentMethod,
+          amount: calculations.grandTotal,
+        });
+        setIsSandboxModalVisible(false);
+        setIsSubmitting(true);
+        await dispatchVerifiedOrder(confirmRes.transactionRef);
+      }
+    } catch (err) {
+      const msg = err?.message || 'Sandbox authorization failed.';
+      setErrorMessage(msg);
+      if (err?.status === 402 || err?.data?.status === 'Failed') {
+        setIsSandboxModalVisible(false);
+        resetPaymentState();
+        showOrderAlert('Sandbox Payment Declined', msg);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSandboxDecline = async () => {
+    if (pendingTransaction?.transactionRef) {
+      try {
+        await confirmSandboxPayment({
+          transactionRef: pendingTransaction.transactionRef,
+          action: 'fail',
+        });
+      } catch (err) {
+        setErrorMessage(err?.message || 'Sandbox payment declined.');
+      }
+    }
+    setIsSandboxModalVisible(false);
   };
 
   return (
@@ -273,7 +437,7 @@ export default function OrderSummaryScreen({ route, navigation }) {
         {/* Dine-in vs Takeaway vs Delivery 3-way Segmented Switcher */}
         <View style={[styles.diningPillContainer, { backgroundColor: colors.surfaceSubtle }]}>
           <TouchableOpacity
-            onPress={() => setActiveDiningType('Dine-in')}
+            onPress={() => handleDiningTypeChange('Dine-in')}
             style={[
               styles.diningPillBtn,
               isDineIn && { backgroundColor: colors.primary },
@@ -297,7 +461,7 @@ export default function OrderSummaryScreen({ route, navigation }) {
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => setActiveDiningType('Takeaway')}
+            onPress={() => handleDiningTypeChange('Takeaway')}
             style={[
               styles.diningPillBtn,
               isTakeaway && { backgroundColor: colors.primary },
@@ -321,7 +485,7 @@ export default function OrderSummaryScreen({ route, navigation }) {
           </TouchableOpacity>
 
           <TouchableOpacity
-            onPress={() => setActiveDiningType('Delivery')}
+            onPress={() => handleDiningTypeChange('Delivery')}
             style={[
               styles.diningPillBtn,
               isDelivery && { backgroundColor: colors.primary },
@@ -528,8 +692,19 @@ export default function OrderSummaryScreen({ route, navigation }) {
         {/* Payment Settlement Method */}
         <PaymentMethodSelector
           selectedMethod={paymentMethod}
-          onSelectMethod={setPaymentMethod}
+          onSelectMethod={handleSelectPaymentMethod}
           orderType={activeDiningType}
+          walletMobile={walletMobile}
+          onChangeWalletMobile={(val) => {
+            setWalletMobile(val);
+            if (walletError) setWalletError('');
+          }}
+          walletCnic={walletCnic}
+          onChangeWalletCnic={(val) => {
+            setWalletCnic(val);
+            if (walletError) setWalletError('');
+          }}
+          walletError={walletError}
         />
 
         {/* Financial Folio Breakdown */}
@@ -597,7 +772,13 @@ export default function OrderSummaryScreen({ route, navigation }) {
             <View>
               <Text style={[styles.grandLabel, { color: colors.textPrimary }]}>Grand Total</Text>
               <Text style={[styles.grandSub, { color: colors.mutedText }]}>
-                {paymentMethod === 'cash' ? 'Cash Settlement' : 'Pay at Table'}
+                {paymentMethod === 'jazzcash'
+                  ? 'JazzCash Sandbox API'
+                  : paymentMethod === 'easypaisa'
+                  ? 'EasyPaisa Sandbox API'
+                  : paymentMethod === 'cash'
+                  ? 'Cash Settlement'
+                  : 'Pay at Table'}
               </Text>
             </View>
             <Text style={[styles.grandValue, { color: colors.primary }]}>
@@ -630,33 +811,48 @@ export default function OrderSummaryScreen({ route, navigation }) {
           {/* PROMINENT CONFIRM & DISPATCH BUTTON */}
           <TouchableOpacity
             onPress={handlePlaceOrder}
-            disabled={isSubmitting}
+            disabled={isSubmitting || isPaymentProcessing}
             style={[
               styles.placeBtn,
               { backgroundColor: colors.primary },
               shadows.button3D,
-              isSubmitting && { opacity: 0.7 },
+              (isSubmitting || isPaymentProcessing) && { opacity: 0.7 },
             ]}
             activeOpacity={0.88}
           >
             <LinearGradient
-              colors={colors.gradientPrimary || [colors.primary, colors.primaryPressed || '#E04A27']}
+              colors={colors.gradientPrimary || [colors.primary, colors.primaryPressed || colors.primary]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.gradientBtn}
             >
-              {isSubmitting ? (
+              {isSubmitting || isPaymentProcessing ? (
                 <>
                   <ActivityIndicator size="small" color={colors.onPrimary} style={{ marginRight: 8 }} />
                   <Text style={[styles.placeBtnText, { color: colors.onPrimary }]}>
-                    Dispatching to Kitchen Brigade...
+                    {paymentMethod === 'jazzcash' || paymentMethod === 'easypaisa'
+                      ? 'Connecting to Sandbox Wallet...'
+                      : 'Dispatching to Kitchen Brigade...'}
                   </Text>
                 </>
               ) : (
                 <>
-                  <Ionicons name="checkmark-circle" size={20} color={colors.onPrimary} style={{ marginRight: 8 }} />
+                  <Ionicons
+                    name={
+                      paymentMethod === 'jazzcash' || paymentMethod === 'easypaisa'
+                        ? 'wallet-outline'
+                        : 'checkmark-circle'
+                    }
+                    size={20}
+                    color={colors.onPrimary}
+                    style={{ marginRight: 8 }}
+                  />
                   <Text style={[styles.placeBtnText, { color: colors.onPrimary }]}>
-                    Confirm & Dispatch to Kitchen
+                    {paymentMethod === 'jazzcash'
+                      ? `Pay ${brand.formatPrice(calculations.grandTotal)} via JazzCash`
+                      : paymentMethod === 'easypaisa'
+                      ? `Pay ${brand.formatPrice(calculations.grandTotal)} via EasyPaisa`
+                      : 'Confirm & Dispatch to Kitchen'}
                   </Text>
                 </>
               )}
@@ -664,6 +860,20 @@ export default function OrderSummaryScreen({ route, navigation }) {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <WalletSandboxModal
+        visible={isSandboxModalVisible}
+        transaction={pendingTransaction}
+        isProcessing={isPaymentProcessing || isSubmitting}
+        errorMessage={sandboxApiError}
+        onApprove={handleSandboxApprove}
+        onDecline={handleSandboxDecline}
+        onClose={() => {
+          if (!isPaymentProcessing && !isSubmitting) {
+            setIsSandboxModalVisible(false);
+          }
+        }}
+      />
 
     </View>
   );

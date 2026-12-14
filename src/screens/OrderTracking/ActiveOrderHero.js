@@ -49,11 +49,38 @@ export default function ActiveOrderHero({
       <View style={[styles.serviceTimerTile, { backgroundColor: colors.surfaceSubtle }]}>
         <View style={{ flex: 1 }}>
           <Text style={[typography.caption, { color: colors.mutedText }]}>
-            Service Allocation
+            Service & Payment
           </Text>
           <Text style={[typography.body, { color: colors.textPrimary, fontWeight: '700' }]} numberOfLines={1}>
             {activeOrder.tableNumber || (activeOrder.type === 'Takeaway' ? 'Takeaway Counter' : 'Table A-01')}
           </Text>
+          {activeOrder.paymentMethod ? (
+            <Text
+              style={[
+                typography.caption,
+                {
+                  color:
+                    activeOrder.paymentStatus === 'Paid'
+                      ? colors.ready
+                      : activeOrder.paymentStatus === 'Refunded'
+                      ? colors.error
+                      : colors.mutedText,
+                  fontWeight: '600',
+                  marginTop: 2,
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {activeOrder.paymentStatus === 'Paid' ? '✓ Paid via ' : `${activeOrder.paymentStatus || 'Pending'} • `}
+              {activeOrder.paymentMethod === 'jazzcash'
+                ? 'JazzCash'
+                : activeOrder.paymentMethod === 'easypaisa'
+                ? 'EasyPaisa'
+                : activeOrder.paymentMethod === 'cash'
+                ? 'Cash'
+                : 'Pay at Table'}
+            </Text>
+          ) : null}
         </View>
         <View style={styles.timerRight}>
           <Ionicons name="timer-outline" size={16} color={colors.primary} style={{ marginRight: 4 }} />

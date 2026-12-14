@@ -23,8 +23,13 @@ const paymentTransactionSchema = new mongoose.Schema(
     },
     method: {
       type: String,
-      enum: ['cash', 'pay_at_table'],
+      enum: ['cash', 'pay_at_table', 'jazzcash', 'easypaisa'],
       required: true,
+    },
+    gateway: {
+      type: String,
+      enum: ['offline', 'jazzcash_sandbox', 'easypaisa_sandbox'],
+      default: 'offline',
     },
     status: {
       type: String,
@@ -35,6 +40,26 @@ const paymentTransactionSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
+    },
+    gatewayTxnId: {
+      type: String,
+      default: '',
+    },
+    responseCode: {
+      type: String,
+      default: '',
+    },
+    responseMessage: {
+      type: String,
+      default: '',
+    },
+    mobileNumber: {
+      type: String,
+      default: '',
+    },
+    sandboxMode: {
+      type: Boolean,
+      default: true,
     },
     paidAt: {
       type: Date,
@@ -50,5 +75,6 @@ const paymentTransactionSchema = new mongoose.Schema(
 );
 
 paymentTransactionSchema.index({ orderId: 1 });
+paymentTransactionSchema.index({ gatewayTxnId: 1 });
 
 module.exports = mongoose.model('PaymentTransaction', paymentTransactionSchema);

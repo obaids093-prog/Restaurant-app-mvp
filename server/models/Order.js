@@ -152,7 +152,7 @@ const orderSchema = new mongoose.Schema(
     },
     paymentMethod: {
       type: String,
-      enum: ['cash', 'pay_at_table'],
+      enum: ['cash', 'pay_at_table', 'jazzcash', 'easypaisa'],
       default: 'pay_at_table',
     },
     paymentStatus: {

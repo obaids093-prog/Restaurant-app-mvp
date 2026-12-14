@@ -58,7 +58,29 @@ const managerOnly = (req, res, next) => {
   return res.status(403).json({ message: 'Access denied: Manager role required' });
 };
 
+const optionalProtect = async (req, res, next) => {
+  if (
+    req.headers.authorization &&
+    req.headers.authorization.startsWith('Bearer')
+  ) {
+    try {
+      const token = req.headers.authorization.split(' ')[1];
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+        algorithms: ['HS256'],
+      });
+      const user = await User.findById(decoded.id).select('-password');
+      if (user && user.isActive !== false) {
+        req.user = user;
+      }
+    } catch {
+      // Optional auth silently continues without req.user
+    }
+  }
+  next();
+};
+
 module.exports = {
   protect,
   managerOnly,
+  optionalProtect,
 };

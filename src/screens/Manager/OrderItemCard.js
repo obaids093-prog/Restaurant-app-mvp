@@ -68,7 +68,18 @@ export default function OrderItemCard({
           <Text style={[typography.caption, { color: colors.mutedText, fontSize: 11 }]}>
             {order.type === 'Dine-in'
               ? `Dine-in • ${order.tableNumber || 'Table A-01'}`
-              : `Takeaway • ${order.pickupTime || 'In 25 minutes'}`}
+              : `${order.type || 'Takeaway'} • ${order.pickupTime || 'In 25 minutes'}`}
+            {order.paymentMethod
+              ? ` • ${
+                  order.paymentMethod === 'jazzcash'
+                    ? 'JazzCash'
+                    : order.paymentMethod === 'easypaisa'
+                    ? 'EasyPaisa'
+                    : order.paymentMethod === 'cash'
+                    ? 'Cash'
+                    : 'Pay at Table'
+                } (${order.paymentStatus || 'Pending'})`
+              : ''}
           </Text>
         </View>
 

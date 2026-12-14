@@ -194,6 +194,32 @@ export default function DigitalReceiptModal({
                 </View>
               ) : null}
 
+              <View style={styles.calcRow}>
+                <Text style={[styles.calcLabel, { color: colors.textSecondary }]}>Settlement</Text>
+                <Text
+                  style={[
+                    styles.calcValue,
+                    { color: order.paymentStatus === 'Paid' ? colors.ready : colors.textPrimary },
+                  ]}
+                >
+                  {order.paymentMethod === 'jazzcash'
+                    ? 'JazzCash'
+                    : order.paymentMethod === 'easypaisa'
+                    ? 'EasyPaisa'
+                    : order.paymentMethod === 'cash'
+                    ? 'Cash'
+                    : 'Pay at Table'}{' '}
+                  ({order.paymentStatus || 'Pending'})
+                </Text>
+              </View>
+
+              {order.paymentRef ? (
+                <View style={styles.calcRow}>
+                  <Text style={[styles.calcLabel, { color: colors.mutedText }]}>Transaction Ref</Text>
+                  <Text style={[styles.calcValue, { color: colors.mutedText }]}>{order.paymentRef}</Text>
+                </View>
+              ) : null}
+
               <View style={styles.totalRow}>
                 <Text style={[styles.totalLabel, { color: colors.textPrimary }]}>Grand Total</Text>
                 <Text style={[styles.totalValue, { color: colors.primary }]}>

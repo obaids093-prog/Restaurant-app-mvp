@@ -303,6 +303,10 @@ Customer food and beverage orders, checkout bill breakdowns, and kitchen fulfill
 | `pointsEarned` | `Number` | No | `0` | `min: 0` | Loyalty points earned from this order |
 | `pointsAwarded` | `Boolean` | No | `false` | Boolean flag | Whether points have been credited to patron |
 | `pointsRefunded`| `Boolean` | No | `false` | Boolean flag | Whether redeemed loyalty points were refunded upon cancellation |
+| `paymentMethod` | `String` | No | `'pay_at_table'` | `['cash', 'pay_at_table', 'jazzcash', 'easypaisa']` | Selected payment method |
+| `paymentStatus` | `String` | No | `'Unpaid'` | `['Unpaid', 'Pending', 'Paid', 'Refunded']` | Server-verified settlement status |
+| `paymentRef` | `String` | No | `''` | `trim: true` | Linked `PaymentTransaction.transactionRef` |
+| `paidAt` | `Date` | No | `null` | Date | Timestamp when payment was verified |
 | `createdAt` | `Date` | Auto | Current Time | Managed by Mongoose | Timestamp |
 | `updatedAt` | `Date` | Auto | Current Time | Managed by Mongoose | Timestamp |
 
@@ -437,6 +441,34 @@ Promotional privilege vouchers, dynamic discounts, and coupon redemption rules.
 **Indexes**:
 - Code Unique Lookup: `{ code: 1 }` (unique)
 - Customer Active Vouchers Index: `{ isActive: 1, validFrom: 1, validUntil: 1, isDemo: 1 }` — High-efficiency pipeline for `/api/vouchers/active`.
+
+### 2.11 Collection: `paymenttransactions` (Model: `PaymentTransaction` in `server/models/PaymentTransaction.js`)
+
+Tracks offline preferences and JazzCash / EasyPaisa Sandbox payment transactions, cryptographic hashes, gateway references, and order bindings.
+
+| Field | Type | Required | Default | Enum / Constraints | Relations / Validation |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `_id` | `ObjectId` | Auto | Auto | MongoDB ObjectId | Primary Key |
+| `userId` | `ObjectId` | No | `null` | References `User` model | FK: `ref: 'User'` |
+| `orderId` | `ObjectId` | No | `null` | References `Order` model | FK: `ref: 'Order'` (binds one transaction per order) |
+| `amount` | `Number` | Yes | — | `min: 1` | Settlement amount in PKR |
+| `currency` | `String` | No | `'PKR'` | String | Settlement currency |
+| `method` | `String` | Yes | — | `['cash', 'pay_at_table', 'jazzcash', 'easypaisa']` | Payment provider identifier |
+| `gateway` | `String` | No | `'offline'` | `['offline', 'jazzcash_sandbox', 'easypaisa_sandbox']` | Gateway adapter tag |
+| `status` | `String` | No | `'Pending'` | `['Pending', 'Success', 'Failed']` | Gateway settlement lifecycle |
+| `transactionRef` | `String` | Yes | — | `unique: true` | Merchant unique reference (`JC_*`, `EP_*`, `CASH_*`, `TABLE_*`) |
+| `gatewayTxnId` | `String` | No | `''` | String | Gateway transaction ID (`pp_TxnRefNo` / EasyPaisa `transactionId`) |
+| `responseCode` | `String` | No | `''` | String | Gateway code (`000`, `0000`, `101`, `0001`, etc.) |
+| `responseMessage`| `String` | No | `''` | String | Human-readable gateway status note |
+| `mobileNumber` | `String` | No | `''` | String | Masked Pakistani mobile account (`03XX***XXXX`) |
+| `sandboxMode` | `Boolean` | No | `true` | Boolean | Indicates Sandbox environment execution |
+| `paidAt` | `Date` | No | `null` | Date | Settlement completion timestamp |
+| `metadata` | `Mixed` | No | `{}` | Object | Signed gateway hash & payload preview |
+
+**Indexes**:
+- `transactionRef_1`: `{ transactionRef: 1 }` (`unique: true`)
+- `orderId_1`: `{ orderId: 1 }`
+- `gatewayTxnId_1`: `{ gatewayTxnId: 1 }`
 
 ---
 
