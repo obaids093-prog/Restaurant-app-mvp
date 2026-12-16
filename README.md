@@ -6,13 +6,13 @@
 
 <p align="center">
   <strong>A production-ready, white-label mobile dining and kitchen operations platform.</strong><br>
-  Built with React Native (Expo SDK 57), Express.js, and MongoDB Atlas.
+  Built with React Native (Expo SDK 58), Express.js, and MongoDB Atlas.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-iOS%20%7C%20Android%20%7C%20Web-blue?style=flat-square" alt="Platform" />
-  <img src="https://img.shields.io/badge/Expo-SDK%2057-000020?style=flat-square&logo=expo" alt="Expo SDK" />
-  <img src="https://img.shields.io/badge/React%20Native-0.79+-61DAFB?style=flat-square&logo=react" alt="React Native" />
+  <img src="https://img.shields.io/badge/Expo-SDK%2058-000020?style=flat-square&logo=expo" alt="Expo SDK" />
+  <img src="https://img.shields.io/badge/React%20Native-0.88+-61DAFB?style=flat-square&logo=react" alt="React Native" />
   <img src="https://img.shields.io/badge/Node.js-18+-339933?style=flat-square&logo=node.js" alt="Node.js" />
   <img src="https://img.shields.io/badge/Express.js-4.21+-000000?style=flat-square&logo=express" alt="Express" />
   <img src="https://img.shields.io/badge/MongoDB-Atlas%20M0-47A248?style=flat-square&logo=mongodb" alt="MongoDB" />
@@ -28,7 +28,17 @@
   <a href="https://youtu.be/pDaGuxSufg0">
     <img src="https://img.shields.io/badge/▶_Watch_Demo-YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Demo Video" />
   </a>
+  &nbsp;
+  <a href="https://obaidsonic8.gumroad.com/l/aura-restaurant-app">
+    <img src="https://img.shields.io/badge/Get_Free_Bundle-Gumroad-FF90E8?style=for-the-badge&logo=gumroad&logoColor=black" alt="Get Free on Gumroad" />
+  </a>
 </p>
+
+## 📦 Free Digital Product (Gumroad)
+
+Download the clean, pre-packaged source bundle (excluding secrets and local artifacts) for **$0 (Free)** on Gumroad:
+
+👉 **[AURA Restaurant App — Free Full-Stack Bundle on Gumroad](https://obaidsonic8.gumroad.com/l/aura-restaurant-app)**
 
 ## 🎬 Demo Video
 

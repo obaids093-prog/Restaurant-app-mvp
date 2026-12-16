@@ -1,5 +1,21 @@
 # Project Log
 
+## [2026-12-16] - Docs: Add Live Gumroad Free Digital Product Link to README
+
+- **Date**: 2026-12-16
+- **Title**: Add Live Gumroad Free Digital Product Link to README
+- **WHAT changed**:
+  - Updated `README.md` to add the live Gumroad badge and Free Digital Product section (`https://obaidsonic8.gumroad.com/l/aura-restaurant-app`), and aligned the top Expo SDK 58 / React Native 0.88+ badges with `package.json`.
+  - Removed temporary untracked `AURA-Restaurant-App-v1.0.zip` archive after Gumroad upload.
+- **WHY (the problem or goal)**:
+  - Publish AURA Restaurant App as a free digital starter bundle on Gumroad and link it prominently from the repository README.
+- **HOW TO TEST**:
+  - Open `README.md` and verify the Gumroad badge and link resolve to `https://obaidsonic8.gumroad.com/l/aura-restaurant-app`.
+- **RISKS or follow-ups**:
+  - Push local commits (`git push origin main`) manually so GitHub displays the updated README and payment updates.
+
+---
+
 ## [2026-12-14] - Feature: JazzCash & EasyPaisa Sandbox API Integration
 
 - **Date**: 2026-12-14
