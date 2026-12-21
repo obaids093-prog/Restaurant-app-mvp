@@ -146,3 +146,21 @@ This document tracks all identified security vulnerabilities, their immediate re
 | `/api/inventory/replenish` | `POST` | Private (Manager Only) | `inventoryRestockSchema` (.strict) | `inventory.test.js` |
 | `/api/audit-logs` | `GET` | Private (Manager Only) | Query params (page, limit) | `securityHardening.test.js` |
 
+---
+
+## 8. OWASP Mobile Top 10 (2024) & MASVS Verification Matrix
+
+| OWASP Risk | Control Implemented in AURA | Key Files / Evidence | Automated Proof |
+| :--- | :--- | :--- | :--- |
+| **M1: Improper Credential Usage** | Zero hardcoded DB URIs, JWT secrets, or gateway keys in `src/`. All secrets live in `server/.env` (gitignored), with sanitized `.env.example` templates and Gitleaks CI scanning. | `src/api/client.js`, `server/.env.example`, `.github/workflows/gitleaks.yml` | `owaspSecurity.test.js` (M1 scan) |
+| **M2: Inadequate Supply Chain Security** | Weekly Dependabot monitoring plus non-breaking `npm audit fix` patching on both Expo frontend and Express backend; server-only `nodemailer` cleanly separated from mobile client bundle. | `package.json`, `server/package.json`, `.github/dependabot.yml` | `npm audit --omit=dev` |
+| **M3: Insecure Authentication / Authorization** | Short-lived 15m JWTs (`HS256`), rotating SHA-256 refresh tokens with family reuse detection, 5-attempt login lockout, RBAC (`protect`, `managerOnly`), JWT-authenticated Socket.io rooms, and server-side order/payment verification. | `server/middleware/auth.js`, `server/services/tokenService.js`, `server/services/socketService.js`, `server/controllers/orderController.js` | `auth.test.js`, `securityHardening.test.js`, `socket.test.js`, `payments.test.js` |
+| **M4: Insufficient Input / Output Validation** | Strict `.strict()` Zod schemas on all routes, `express-mongo-sanitize` + recursive NoSQL key stripping (`$` / `.`), `hpp()` pollution guard, and magic-bytes image upload inspection. | `server/validators/schemas.js`, `server/middleware/validate.js`, `server/controllers/uploadController.js` | `securityHardening.test.js` |
+| **M5: Insecure Communication** | Production API enforces HTTPS (`https://aura-app-49n0.onrender.com`), and `getOptimizedImageUrl` upgrades remote `http://` media links to `https://`. | `src/api/client.js`, `src/utils/imageUrl.js` | `owaspSecurity.test.js` (M5) |
+| **M6: Inadequate Privacy Controls** | Structured Pino logger redacts passwords, JWTs, refresh tokens, OTPs, and card fields (`[REDACTED]`), and masks Pakistani phone numbers (`0300***4567`). Account deletion anonymizes PII. | `server/utils/logger.js`, `server/controllers/authController.js` | `owaspSecurity.test.js` (M6) |
+| **M7: Insufficient Binary Protection** | Hermes JS bytecode compilation (`jsEngine: "hermes"`), Android R8 code obfuscation & resource shrinking (`expo-build-properties`), and `android.allowBackup: false`. | `app.json`, `eas.json` | `owaspSecurity.test.js` (M7) |
+| **M8: Security Misconfiguration** | Helmet security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options`), global + auth rate limiters, 30s request timeouts, production startup guards (`MONGO_URI`, `JWT_SECRET`, `TABLE_QR_SECRET`), and strict `NODE_ENV === 'production'` CORS enforcement. | `server/server.js` | `owaspSecurity.test.js` (M8) |
+| **M9: Insecure Data Storage** | Auth access/refresh tokens stored in hardware-backed `expo-secure-store` (iOS Keychain / Android Keystore) with automatic migration & deletion of legacy `AsyncStorage` entries. | `src/utils/safeStorage.js`, `src/context/AuthContext.js` | `secureTokenStorage.test.js`, `owaspSecurity.test.js` (M9) |
+| **M10: Weak or Homemade Encryption** | Standard vetted primitives only: `bcryptjs` (cost 10), `HMAC-SHA256` (JWT, Table QR, JazzCash `pp_SecureHash`), `AES-128-ECB` (EasyPaisa), `SHA-256` (refresh tokens), and `crypto.timingSafeEqual`. | `server/controllers/tableController.js`, `server/services/paymentGatewayService.js`, `server/services/tokenService.js` | `tableQR.test.js`, `payments.test.js`, `owaspSecurity.test.js` (M10) |
+
+

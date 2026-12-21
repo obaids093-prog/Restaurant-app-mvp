@@ -1,5 +1,24 @@
 # Project Log
 
+## [2026-12-22] - Security: OWASP Mobile Top 10 (M2, M7, M8) Hardening & Verification Matrix
+
+- **Date**: 2026-12-22
+- **Title**: OWASP Mobile Top 10 (M2, M7, M8) Hardening & Verification Matrix
+- **WHAT changed**:
+  - **M2 (Supply Chain Security)**: Separated server-only `nodemailer` from root `package.json` into `server/package.json`; ran safe `npm audit fix` updates reducing root production advisories from 8 (2 critical, 2 high, 4 moderate) to 3 moderate build-time advisories (`minimatch` under `@expo/fingerprint`) and server production advisories from 10 to 2 (`mongodb` under `mongoose` 8.x, patching `body-parser`, `multer`, `engine.io`, `ws`, `qs`, `semver`, `ip-address`).
+  - **M7 (Binary Protection)**: Installed SDK 58 `expo-build-properties` (`~58.0.12`) and configured `app.json` with explicit `"jsEngine": "hermes"`, `"android.allowBackup": false`, `enableMinifyInReleaseBuilds: true` (R8 obfuscation), and `enableShrinkResourcesInReleaseBuilds: true`.
+  - **M8 (Security Misconfiguration)**: Hardened `server/server.js` CORS origin check so unrecognized browser `Origin` headers are rejected with HTTP 403 when `NODE_ENV === 'production'`, while preserving native mobile requests (no `Origin`) and local dev workflow.
+  - **Documentation & Tests**: Added full OWASP Mobile Top 10 (2024) & MASVS compliance matrix to `docs/SECURITY.md` (Section 8) and created `server/tests/owaspSecurity.test.js` (7 automated verification tests covering M1, M5, M6, M7, M8, M9, M10).
+- **WHY (the problem or goal)**:
+  - Close remaining OWASP Mobile Top 10 gaps (M2, M7, M8) for Assignment 2 security review and provide empirical automated proof across M1–M10.
+- **HOW TO TEST**:
+  - Run `cd server ; node node_modules/jest/bin/jest.js tests/owaspSecurity.test.js --runInBand --forceExit` (7/7 pass).
+  - Run `npm run lint` and `cd server ; npm run lint` (0 errors).
+- **RISKS or follow-ups**:
+  - Remaining lockfile advisories require major breaking bumps (`expo@52` downgrade or `mongoose@9` upgrade) and are documented; `npm ci` at root should be run if syncing root `node_modules` with updated `package-lock.json`.
+
+---
+
 ## [2026-12-16] - Docs: Add Live Gumroad Free Digital Product Link to README
 
 - **Date**: 2026-12-16

@@ -93,9 +93,14 @@ const allowedOrigins = envOrigins.length > 0 ? envOrigins : defaultOrigins;
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Mobile native apps (React Native / Expo Go) and Postman send no origin
+      // Mobile native apps (React Native / Expo Go) send no browser Origin header
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
+      }
+      if (process.env.NODE_ENV === 'production') {
+        const corsErr = new Error('Origin not allowed by CORS policy');
+        corsErr.status = 403;
+        return callback(corsErr);
       }
       return callback(null, true); // Permissive in local dev
     },

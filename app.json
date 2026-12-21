@@ -4,6 +4,7 @@
     "slug": "restaurant-app",
     "version": "1.0.0",
     "orientation": "portrait",
+    "jsEngine": "hermes",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
@@ -16,6 +17,7 @@
     },
     "android": {
       "package": "com.aura.restaurant",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#121212",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -42,6 +44,15 @@
         {
           "icon": "./assets/icon.png",
           "color": "#D4AF37"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
         }
       ]
     ],
